@@ -1,0 +1,21 @@
+var packages=new[]{"ProjectA/Content/Character/PC/Knight/Mesh/Body.uasset","ProjectB/Content/Character/PC/Knight/Mesh/Body.uasset","ProjectA/Content/Character/Mon/Wolf.uasset","Engine/Content/EngineMaterials/Default.uasset","ProjectA/Plugins/Hair/Content/Style.uasset"};
+var paths=new RegistryPackagePaths(packages);var checks=0;
+void Check(string? actual,string? expected){if(actual!=expected)throw new Exception($"Expected {expected??"<ambiguous>"}, got {actual??"<null>"}");checks++;}
+Check(paths.Resolve("/Game/Character/PC/Knight/Mesh/Body","ProjectA/AssetRegistry.bin","CrashReportClient/Content/Character/PC/Knight/Mesh/Body.uasset"),packages[0]);
+Check(paths.Resolve("/Game/Character/PC/Knight/Mesh/Body","ProjectB/AssetRegistry.bin",packages[0]),packages[1]);
+Check(paths.Resolve("/Game/Character/PC/Knight/Mesh/Body","Aux/AssetRegistry.bin",packages[0]),null);
+Check(paths.Resolve("/Game/Character/Mon/Wolf","Aux/AssetRegistry.bin","bad"),packages[2]);
+Check(paths.Resolve("/Engine/EngineMaterials/Default","ProjectA/AssetRegistry.bin","bad"),packages[3]);
+Check(paths.Resolve("/Hair/Style","ProjectA/AssetRegistry.bin",packages[4]),packages[4]);
+Check(paths.Resolve("/game/character/mon/wolf","projecta/assetregistry.bin","bad"),packages[2]);
+var nested=new RegistryPackagePaths(new[]{"Engine/Programs/Aux/Content/UI/Screen.uasset","ProjectA/Content/UI/Screen.uasset"});
+if(nested.Resolve("/Game/UI/Screen","Engine/Programs/Aux/AssetRegistry.bin","ProjectA/Content/UI/Screen.uasset")!="Engine/Programs/Aux/Content/UI/Screen.uasset")throw new Exception("Nested registry lost its project ownership");checks++;
+Console.WriteLine($"PASS: {checks} registry-path checks; contextual ownership, ambiguous aliases, engine/plugin paths and case preservation");
+var catalog=new RegistryClassCatalog();
+Dictionary<string,HashSet<string>> Copy(params (string package,string type)[] assets)=>assets.GroupBy(a=>a.package,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.Select(a=>a.type).ToHashSet(),StringComparer.OrdinalIgnoreCase);
+if(catalog.Merge(Copy(("Engine/Default.uasset","Material"),("ProjectA/Body.uasset","SkeletalMesh")))!=2)throw new Exception("Active copy missing");
+if(catalog.Merge(Copy(("ProjectA/Body.uasset","StaticMesh"),("ProjectA/Face.uasset","SkeletalMesh"),("ProjectA/Walk.uasset","AnimSequence")))!=2)throw new Exception("Patch/base merge did not restore absent classes");
+if(!catalog.Classes["ProjectA/Body.uasset"].SetEquals(new[]{"SkeletalMesh"}))throw new Exception("Lower registry overwrote active class");
+if(!catalog.Classes.ContainsKey("ProjectA/Face.uasset")||!catalog.Classes.ContainsKey("ProjectA/Walk.uasset"))throw new Exception("Face or animation absent from merged index");
+if(catalog.Merge(Copy(("projecta/face.uasset","StaticMesh")))!=0)throw new Exception("Duplicate aliases not deduplicated");
+Console.WriteLine("PASS: registry copy merge restores missing body/face/animation classifications without overriding active records");

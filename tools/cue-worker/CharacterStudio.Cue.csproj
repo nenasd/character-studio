@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../.cache/upstream/CUE4Parse/CUE4Parse-Conversion/CUE4Parse-Conversion.csproj" />
+  </ItemGroup>
+<ItemGroup><Compile Include="../native-worker/WorkerMemoryPolicy.cs" Link="WorkerMemoryPolicy.cs"/><Compile Include="../native-worker/WorkerProcessLimit.cs" Link="WorkerProcessLimit.cs"/></ItemGroup><ItemGroup><Compile Include="../native-worker/SourceLookup.cs" Link="SourceLookup.cs"/></ItemGroup><ItemGroup><!-- DXIL disassembly (SM6 shared shader libraries): official microsoft/DirectXShaderCompiler release v1.9.2609, dxcompiler.dll only. --><None Include="../../.cache/upstream/dxc-v1.9.2609/extracted/bin/x64/dxcompiler.dll" Link="dxcompiler.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/></ItemGroup>
+  <!-- ACL codec for UE ACL-compressed animations (e.g. Mongil). Built by tools/setup-extractors.ps1 from the pinned CUE4Parse-Natives submodule.
+       It used to be copied into each worker folder by hand and silently went missing from v30 on (all motions failed to decode),
+       so publish now carries it and refuses to finish without it unless -p:CueAllowMissingAclNative=true is passed explicitly. -->
+  <PropertyGroup>
+    <CueAclNative>$(MSBuildThisFileDirectory)../../.cache/upstream/CUE4Parse/CUE4Parse-Natives/builddir/Release/CUE4Parse-Natives.dll</CueAclNative>
+    <CueAclLicense>$(MSBuildThisFileDirectory)../../.cache/upstream/CUE4Parse/CUE4Parse-Natives/ACL/external/acl/LICENSE</CueAclLicense>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(CueAclNative)')">
+    <None Include="$(CueAclNative)" Link="CUE4Parse-Natives.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="$(CueAclLicense)" Link="ACL.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(CueAclLicense)')"/>
+  </ItemGroup>
+  <Target Name="RequireCueAclNative" BeforeTargets="PrepareForPublish" Condition="'$(CueAllowMissingAclNative)'!='true'">
+    <Error Condition="!Exists('$(CueAclNative)')" Text="CUE4Parse-Natives.dll (ACL codec) not found at $(CueAclNative). Build it with tools/setup-extractors.ps1, or pass -p:CueAllowMissingAclNative=true to publish a worker that cannot decode ACL animations." />
+  </Target>
+</Project>

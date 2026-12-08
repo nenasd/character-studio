@@ -1,0 +1,108 @@
+{
+  "name": "character-studio",
+  "version": "0.1.83",
+  "private": true,
+  "description": "Local character pose and animation studio for extracted game assets",
+  "author": "Character Studio",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base=./",
+    "start": "electron .",
+    "desktop": "npm run build && electron .",
+    "test": "node tools/run-core-tests.mjs",
+    "fixtures": "node harness/generate-fixtures.mjs",
+    "harness": "node harness/run.mjs",
+    "package": "node tools/package-desktop.mjs",
+    "test:packaged": "node harness/packaged-smoke.mjs",
+    "test:library": "node harness/library.mjs",
+    "test:components": "node tools/run-component-tests.mjs",
+    "test:lighting": "node harness/lighting.mjs",
+    "test:layout": "node harness/ui-layout.mjs",
+    "test:imports": "node harness/automatic-import.mjs && node harness/automatic-folder.mjs",
+    "test:keys": "node harness/automatic-folder.mjs",
+    "test:unity-imports": "node harness/unity-model-motions.mjs",
+    "test:registry-paths": ".cache/dotnet-sdk/dotnet.exe run --project tests/native-registry-paths/RegistryPaths.csproj -c Release",
+    "test:registry-copies": "node harness/registry-copies.mjs",
+    "test:model-motions": "node harness/model-motions.mjs",
+    "test:modular-preview": "node harness/modular-preview.mjs",
+    "test:textures": "node harness/material-textures.mjs",
+    "test:unity-materials": "node harness/unity-materials.mjs",
+    "test:unity-opacity": "node harness/unity-opacity-preview.mjs",
+    "test:unity-matcap": "node harness/unity-matcap-preview.mjs",
+    "test:assembly-evidence": "node harness/assembly-evidence.mjs",
+    "test:unity-layouts": "node tools/run-unity-layout-tests.mjs",
+    "test:source-formats": "node tools/run-source-format-tests.mjs",
+    "test:resource-schemes": "node tools/run-resource-scheme-tests.mjs",
+    "test:gf2-assembly": "node harness/gf2-assembly.mjs",
+    "test:import-contracts": "node harness/import-contracts.mjs",
+    "test:assembly-policy": "node --test tests/assembly-assessment.test.mjs",
+    "test:component-instances": "node --test tests/assembly-instances.test.mjs tests/assembly-instance-render.test.mjs",
+    "test:native-instances": ".cache/dotnet-sdk/dotnet.exe run --project tests/native-component-instances/ComponentInstances.csproj -c Release",
+    "test:texture-quality": "node --test tests/texture-quality.test.mjs",
+    "test:render-quality": "node harness/render-quality.mjs",
+    "test:surface-sampling": "node --test tests/surface-sampling.test.mjs",
+    "test:surface-gpu": "node harness/surface-sampling.mjs",
+    "test:loading-safety": "node --test tests/model-loading-safety.test.mjs tests/model-files.test.mjs && node harness/model-loading-safety.mjs",
+    "test:packed-inputs": "node --test tests/unity-packed-inputs.test.mjs tests/unity-opacity.test.mjs tests/unity-materials.test.mjs",
+    "test:gf2-material-inputs": "node harness/gf2-material-inputs.mjs",
+    "ui:check": "impeccable detect src index.html",
+    "ui:check:json": "impeccable detect --json src index.html",
+    "test:model-replacement": "node harness/model-replacement.mjs",
+    "test:render-contexts": "node --test tests/source-render-contexts.test.mjs && node harness/source-render-contexts.mjs",
+    "test:motion-incident": "node harness/motion-incident-playback.mjs",
+    "test:appearance-discovery": ".cache/dotnet-sdk/dotnet.exe run --project tests/native-appearance-discovery/AppearanceDiscovery.csproj -c Release",
+    "test:workspace-ui": "node harness/workspace-ui.mjs",
+    "test:motion-export-selection": ".cache/dotnet-sdk/dotnet.exe run --project tests/native-motion-export-selection/MotionExportSelection.csproj -c Release -p:CUE4PARSE_SKIP_NATIVE=true",
+    "test:import-pipeline": "node --test tests/import-pipeline-contract.test.cjs tests/backend-contract.test.mjs tests/game-imports.test.cjs tests/model-motion-source.test.cjs tests/input-reader-plan.test.cjs tests/reader-inventory.test.cjs tests/reader-index.test.mjs tests/import-job-runner.test.cjs tests/model-load-state.test.mjs tests/diagnostic-bundle.test.cjs tests/import-cache.test.cjs tests/appearance-inventory.test.cjs tests/source-assembly-contract.test.mjs tests/worker-output.test.cjs tests/worker-process.test.mjs tests/worker-lifetime.test.mjs tests/memory-work-queue.test.mjs tests/import-preparation.test.cjs tests/import-cache-identity.test.cjs tests/extraction-pipeline.test.mjs",
+    "test:viewer-lifecycle": "node --test tests/model-viewer-lifecycle.test.mjs tests/model-load-state.test.mjs tests/resource-return.test.mjs tests/deferred-motions.test.mjs tests/motion-companions.test.mjs tests/model-focus.test.mjs tests/first-frame-prep.test.mjs",
+    "test:native-operations": "node --test tests/native-operation-host.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "pngjs": "7.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "26.0.12",
+    "impeccable": "4.8.0",
+    "playwright": "1.51.1",
+    "vite": "6.1.6"
+  },
+  "build": {
+    "appId": "local.characterstudio.app",
+    "productName": "Character Studio",
+    "directories": {
+      "output": "release/0.1.83"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      "THIRD_PARTY_NOTICES.txt",
+      "README.md",
+      "HARNESS.md",
+      "AI_GUIDE.md",
+      "ASSEMBLY_GUIDELINES.md",
+      {
+        "from": "docs",
+        "to": "docs",
+        "filter": [
+          "**/*.md",
+          "**/*.json"
+        ]
+      },
+      "PRODUCT.md",
+      "DESIGN.md"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "electronDist": "node_modules/electron/dist"
+  }
+}

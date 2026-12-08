@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Character Studio package manifest v1",
+  "type": "object",
+  "required": [
+    "version",
+    "character",
+    "source",
+    "model"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "character": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "engine"
+      ],
+      "properties": {
+        "engine": {
+          "enum": [
+            "unreal",
+            "unity",
+            "other",
+            "fixture"
+          ]
+        },
+        "game": {
+          "type": "string"
+        },
+        "synthetic": {
+          "type": "boolean"
+        },
+        "provenance": {
+          "type": "string"
+        }
+      }
+    },
+    "model": {
+      "type": "string",
+      "description": "Relative model path inside ZIP: GLB, glTF or FBX"
+    },
+    "animations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "idle",
+              "walk",
+              "run",
+              "attack",
+              "emote",
+              "other"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "clip": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          },
+          "lazy": {
+            "type": "boolean"
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 0
+          },
+          "trackCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "rig": {
+      "type": "object",
+      "properties": {
+        "rootMotionNode": {
+          "type": "string"
+        },
+        "secondaryMotionDriver": {
+          "type": "string"
+        },
+        "secondaryBones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "kind": {
+      "enum": [
+        "deferred-motions"
+      ]
+    }
+  }
+}

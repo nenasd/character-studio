@@ -1,0 +1,68 @@
+using System.Collections;
+using System.Text.Json;
+using AssetStudio;
+
+// Discover source relations, interpret registered semantics, then validate neutral visibility facts.
+static class UnityRenderContexts {
+ static IEnumerable<GameObject> Nodes(GameObject root){var seen=new HashSet<GameObject>();var pending=new Stack<GameObject>();pending.Push(root);while(pending.TryPop(out var n)){if(!seen.Add(n))throw new InvalidDataException("CONTEXT_HIERARCHY_CYCLE");if(seen.Count>10000)throw new InvalidDataException("CONTEXT_NODE_BUDGET");yield return n;foreach(var p in n.m_Transform?.m_Children??[])if(p.TryGet(out var t)&&t.m_GameObject.TryGet(out var child))pending.Push(child);}}
+ static string Relative(GameObject root,GameObject node){var parts=new List<string>();var seen=new HashSet<GameObject>();while(node!=root&&seen.Add(node)){parts.Add(node.m_Name);if(node.m_Transform==null||!node.m_Transform.m_Father.TryGet(out var parent)||!parent.m_GameObject.TryGet(out node))throw new InvalidDataException("CONTEXT_NODE_OUTSIDE_OWNER");}if(node!=root)throw new InvalidDataException("CONTEXT_HIERARCHY_CYCLE");parts.Reverse();return string.Join('/',parts);}
+ static string OriginalPath(GameObject node){var parts=new List<string>();var seen=new HashSet<GameObject>();while(seen.Add(node)){parts.Add(node.m_Name);if(node.m_Transform==null||!node.m_Transform.m_Father.TryGet(out var parent)||!parent.m_GameObject.TryGet(out node)){parts.Reverse();return string.Join('/',parts);}}throw new InvalidDataException("CONTEXT_HIERARCHY_CYCLE");}
+ static UnityMeshPathBinding[] PrimaryBindings(GameObject root){var all=UnityPathBindings.Collect(root);var primary=all.Where(b=>b.Component.m_GameObject.TryGet(out var owner)&&owner==root).ToArray();return primary.Length>0?primary:all;}
+ static string Signature(GameObject root)=>string.Join('\n',PrimaryBindings(root).Select(b=>b.TransformPath+"|"+UnityPathBindings.Normalize(b.AssetPath)).Distinct().Order(StringComparer.Ordinal));
+ public static object Write(GameObject root,Dictionary<string,string> framePaths,ISet<string> exportedMeshes,string output,string sourceRoot,string? catalogFile,string? fingerprint,string? sourceInput,string? sourceCab){
+  var candidates=new List<(GameObject Owner,MonoBehaviour Component,IDictionary Fields,UnityAppearanceSchema Schema)>();var evidence=new List<object>();var issues=new List<object>();var managers=new List<AssetsManager>();var discovery=new List<object>();var audited=new HashSet<MonoBehaviour>();int opaque=0;int omittedObservations=0;int observationBytes=0;
+  void Observe(object row){var bytes=JsonSerializer.SerializeToUtf8Bytes(row);if(bytes.Length>16384||observationBytes+bytes.Length>512*1024){omittedObservations++;return;}observationBytes+=bytes.Length;discovery.Add(row);}
+  void Collect(GameObject owner){foreach(var n in Nodes(owner))foreach(var p in n.m_Components)if(p.TryGet(out var c)&&c is MonoBehaviour mb&&audited.Add(mb)){
+   if(mb.byteSize>1024*1024||!(mb.serializedType?.m_Type?.m_Nodes.Count>0)){opaque++;Observe(new{source=new{cab=mb.assetsFile.fileName,pathId=mb.m_PathID.ToString()},classification="opaque-component",status="unresolved",reason="COMPONENT_SCHEMA_OR_METADATA_BUDGET"});continue;}
+   var tree=mb.ToType();var matches=new List<UnityAppearanceSchema>();foreach(var row in UnityPathBindings.Records(tree))foreach(var schema in UnityAppearanceSchemas.Match(row)){candidates.Add((owner,mb,row,schema));matches.Add(schema);}
+   var lists=UnityAppearanceDiscovery.Inspect(mb,tree,OriginalPath);foreach(var list in lists){var item=JsonSerializer.SerializeToElement(list);string field=item.GetProperty("field").GetString()!;bool handled=matches.Any(m=>m.States.SelectMany(st=>st.Fields).Any(f=>field==f||field.EndsWith("."+f,StringComparison.Ordinal)));Observe(new{source=new{cab=mb.assetsFile.fileName,pathId=mb.m_PathID.ToString()},classification=handled?"appearance-state-list":item.GetProperty("classification").GetString(),status=handled?"verified-schema":item.GetProperty("semanticsVerified").GetBoolean()?"verified-quality":"unresolved",schema=handled?matches[0].Id:item.GetProperty("semanticsVerified").GetBoolean()?"serialized-level-renderer-table":null,collection=list});}
+  }}
+  try{
+   Collect(root);
+   if(candidates.Count==0&&catalogFile!=null&&sourceInput!=null&&sourceCab!=null){
+    var catalog=JsonSerializer.Deserialize<UnitySourceCatalog>(File.ReadAllText(catalogFile),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})!;
+    var reverseSet=catalog.Cabs.Where(c=>c.Dependencies.Contains(sourceCab,StringComparer.OrdinalIgnoreCase)).Select(c=>c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var sharedModels=catalog.Cabs.Where(c=>c.Name.Equals(sourceCab,StringComparison.OrdinalIgnoreCase)).SelectMany(c=>c.Dependencies).Distinct(StringComparer.OrdinalIgnoreCase).Select(dependency=>catalog.Cabs.Where(c=>c.Dependencies.Contains(dependency,StringComparer.OrdinalIgnoreCase)).Select(c=>c.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()).Where(parents=>parents.Length>0&&parents.Length<=32).OrderBy(parents=>parents.Length);
+    foreach(var parents in sharedModels)if(reverseSet.Union(parents,StringComparer.OrdinalIgnoreCase).Count()<=32)reverseSet.UnionWith(parents);
+    var reverse=reverseSet.ToArray();
+    if(reverse.Length>32)throw new InvalidDataException("CONTEXT_REVERSE_REFERENCE_BUDGET");
+    if(reverse.Length>0){
+     var inputs=UnitySourceInventory.Resolve(catalogFile,sourceRoot,fingerprint,sourceInput,sourceCab,false,reverse,includeDependencies:false);
+     if(inputs.Sum(i=>i.Segments.Sum(s=>s.Length))>32L*1024*1024)throw new InvalidDataException("CONTEXT_METADATA_INPUT_BUDGET");
+     var manager=new AssetsManager();managers.Add(manager);manager.SetAssetFilter(ClassIDType.MonoBehaviour,ClassIDType.SkinnedMeshRenderer,ClassIDType.MeshRenderer,ClassIDType.MeshFilter,ClassIDType.Animator);UnitySourceLoader.Load(manager,inputs);
+     var signature=Signature(root);if(string.IsNullOrEmpty(signature))throw new InvalidDataException("CONTEXT_SOURCE_IDENTITY_UNAVAILABLE");
+     foreach(var owner in manager.AssetsFileList.SelectMany(f=>f.Objects).OfType<GameObject>().Where(g=>g.m_Animator!=null))if(Signature(owner)==signature)Collect(owner);
+     evidence.Add(new{basis="direct-or-shared-source-reference-and-complete-primary-mesh-table-correspondence",sourceCab,candidateContainers=reverse,metadataInputs=inputs.Length});
+    }
+   }
+   var targetBindings=PrimaryBindings(root).ToDictionary(b=>b.TransformPath,b=>b);var plans=new List<object>();
+   foreach(var (owner,component,fields,schema) in candidates){
+    var stateRows=new List<object>();var controlled=new Dictionary<string,HashSet<string>>();
+    foreach(var stateDefinition in schema.States){var id=stateDefinition.Id;var label=stateDefinition.Label;var keys=stateDefinition.Fields;
+     var paths=new HashSet<string>();var references=new List<object>();
+     foreach(var key in keys){if(fields[key] is not IList list)throw new InvalidDataException("CONTEXT_REFERENCE_LIST_INVALID");foreach(var value in list){if(value is not IDictionary ptr||!ptr.Contains("m_FileID")||!ptr.Contains("m_PathID"))throw new InvalidDataException("CONTEXT_REFERENCE_INVALID");var link=new PPtr<Transform>{AssetsFile=component.assetsFile,m_FileID=Convert.ToInt32(ptr["m_FileID"]),m_PathID=Convert.ToInt64(ptr["m_PathID"])};if(!link.TryGet(out var transform)||!transform.m_GameObject.TryGet(out var node))throw new InvalidDataException("CONTEXT_REFERENCE_UNRESOLVED");int linked=0;foreach(var child in Nodes(node)){
+      if(child.m_SkinnedMeshRenderer==null&&child.m_MeshRenderer==null)continue;var relative=Relative(owner,child);var originalPath=relative;if(owner!=root){if(!targetBindings.TryGetValue(relative,out var target))throw new InvalidDataException("CONTEXT_TARGET_IDENTITY_UNVERIFIED");originalPath=Relative(root,target.Renderer.m_GameObject.TryGet(out var go)?go:throw new InvalidDataException("CONTEXT_RENDERER_OWNER_MISSING"));}var full=OriginalPath(root)+(originalPath.Length>0?"/"+originalPath:"");if(!framePaths.TryGetValue(full,out var exported))throw new InvalidDataException("CONTEXT_OUTPUT_PATH_MISSING");if(exportedMeshes.Contains(exported))paths.Add(exported);linked++;
+     }if(linked==0)throw new InvalidDataException("CONTEXT_REFERENCE_HAS_NO_RENDERERS");references.Add(new{field=key,fileId=link.m_FileID,pathId=link.m_PathID.ToString()});}}
+     controlled[id]=paths;stateRows.Add(new{id,label,enabledPaths=paths.Order().ToArray(),references});
+    }
+    if(controlled.Values.Sum(v=>v.Count)==0)continue;
+    var excludedPaths=new HashSet<string>();foreach(var lower in UnityPathBindings.ExplicitLowerQuality(owner)){if(!lower.m_GameObject.TryGet(out var lowerGo))throw new InvalidDataException("CONTEXT_QUALITY_OWNER_MISSING");var relative=Relative(owner,lowerGo);if(owner!=root&&!targetBindings.ContainsKey(relative))throw new InvalidDataException("CONTEXT_QUALITY_IDENTITY_UNVERIFIED");var full=OriginalPath(root)+"/"+relative;if(framePaths.TryGetValue(full,out var exported)&&exportedMeshes.Contains(exported))excludedPaths.Add(exported);}
+    plans.Add(new{excludedPaths=excludedPaths.Order().ToArray(),basis="serialized-context-transform-lists",component=new{cab=component.assetsFile.fileName,pathId=component.m_PathID.ToString()},states=stateRows});
+   }
+   if(plans.Count>1){var shapes=plans.Select(p=>JsonSerializer.SerializeToElement(p)).Select(p=>p.GetProperty("excludedPaths").GetRawText()+"|"+string.Join("|",p.GetProperty("states").EnumerateArray().Select(st=>st.GetProperty("id").GetString()+":"+string.Join(',',st.GetProperty("enabledPaths").EnumerateArray().Select(p=>p.GetString()))))).Distinct().ToArray();if(shapes.Length!=1)throw new InvalidDataException("CONTEXT_CONTROLLER_CONFLICT");}
+   var groups=new List<object>();
+   if(plans.Count>0){var plan=JsonSerializer.SerializeToElement(plans[0]);var states=plan.GetProperty("states").EnumerateArray().ToArray();var paths=states.SelectMany(st=>st.GetProperty("enabledPaths").EnumerateArray().Select(p=>p.GetString()!)).Distinct().ToArray();var facts=states.Select(st=>{var enabled=st.GetProperty("enabledPaths").EnumerateArray().Select(p=>p.GetString()!).ToHashSet();return new AppearanceState(st.GetProperty("id").GetString()!,st.GetProperty("label").GetString()!,paths.Select(p=>new AppearanceWrite(p,enabled.Contains(p))).ToArray());}).ToArray();
+    var compiled=JsonSerializer.SerializeToElement(AppearanceStateContracts.Compile("source-context",facts,new("serialized-context-transform-lists",sourceCab??OriginalPath(root),true)));var group=compiled.EnumerateObject().ToDictionary(p=>p.Name,p=>(object)p.Value);group["sources"]=plans;groups.Add(group);
+   }
+   var curveAudit=new List<object>();var standardGroups=UnityVisibilityCurves.Read(root,framePaths,exportedMeshes,curveAudit);foreach(var row in curveAudit)Observe(row);
+   var qualityCovered=new HashSet<Renderer>();var rootQualityExcluded=UnityPathBindings.ExplicitLowerQuality(root,coveredOutput:qualityCovered);var qualityPaths=qualityCovered.Select(r=>r.m_GameObject.TryGet(out var go)&&framePaths.TryGetValue(OriginalPath(go),out var path)?path:null).Where(p=>p!=null).ToHashSet();
+   foreach(var candidate in standardGroups){var value=JsonSerializer.SerializeToElement(candidate);if(AppearanceStateContracts.QualityOnly(candidate,qualityPaths!)){Observe(new{source=value.GetProperty("witness").GetRawText(),classification="quality-control",status="verified-quality",reason="ALL_CHANGED_TARGETS_BELONG_TO_VERIFIED_SOURCE_QUALITY_TABLE"});continue;}groups.Add(candidate);}
+
+   // Multiple independently discovered controllers may not silently overwrite the same mesh.
+   var controlledOutputs=new HashSet<string>();foreach(var group in groups)foreach(var p in JsonSerializer.SerializeToElement(group).GetProperty("controlledPaths").EnumerateArray())if(!controlledOutputs.Add(p.GetString()!))throw new InvalidDataException("CONTEXT_CONTROLLER_CONFLICT");
+   var excluded=plans.SelectMany(p=>JsonSerializer.SerializeToElement(p).GetProperty("excludedPaths").EnumerateArray().Select(p=>p.GetString()!)).Concat(rootQualityExcluded.Select(r=>r.m_GameObject.TryGet(out var go)&&framePaths.TryGetValue(OriginalPath(go),out var path)&&exportedMeshes.Contains(path)?path:null).Where(p=>p!=null)!).Distinct().Order().ToArray();
+   var doc=new{schemaVersion=1,status=groups.Count>0?"resolved":omittedObservations>0||discovery.Any(d=>JsonSerializer.SerializeToElement(d).GetProperty("status").GetString()=="unresolved")?"unresolved":"no-contract",groups,excludedPaths=excluded,qualityBasis="original-explicit-quality-groups-highest-nonempty-level-no-distance-switching",discovery=new{version=1,scope="selected-hierarchy-and-identity-verified-source-neighbours-not-all-runtime-code",inspectedComponents=audited.Count,opaqueComponents=opaque,omittedObservations,coverage=omittedObservations>0||discovery.Any(d=>JsonSerializer.SerializeToElement(d).GetProperty("status").GetString()=="unresolved")?"incomplete":"inspected-static-scope",observations=discovery},evidence,issues};File.WriteAllText(Path.Combine(output,"source-render-contexts.json"),JsonSerializer.Serialize(doc));return doc;
+  }catch(Exception e)when(e is InvalidDataException or IOException or ArgumentException or InvalidOperationException or OverflowException){issues.Add(new{code="SOURCE_RENDER_CONTEXT_UNRESOLVED",reason=e.Message});var doc=new{schemaVersion=1,status="unresolved",groups=Array.Empty<object>(),discovery=new{version=1,observations=discovery},evidence,issues};File.WriteAllText(Path.Combine(output,"source-render-contexts.json"),JsonSerializer.Serialize(doc));return doc;}
+  finally{foreach(var manager in managers)UnitySourceLoader.Clear(manager);}
+ }
+}

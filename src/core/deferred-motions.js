@@ -1,0 +1,6 @@
+import {AnimationClip} from 'three';
+export function deferredMotions(rows,files,parse,dispose){
+ return rows.map(row=>{if(!files.has(row.file)||!Number.isInteger(row.clip)||row.clip<0)throw Error('잘못된 지연 모션 참조입니다.');const clip=new AnimationClip(row.name,Number.isFinite(row.duration)?row.duration:0,[]);clip.userData={sourceKey:row.source+'#'+row.name,association:row.association,trackCount:row.trackCount??0,deferred:true,loaded:false,...(Array.isArray(row.companions)&&row.companions.length?{companions:row.companions,companionBasis:row.companionBasis}:{})};
+  clip.userData.load=async()=>{let asset;try{asset=await parse(row.file);const original=asset.clips[row.clip];if(!original)throw Error('원본 모션을 찾지 못했습니다: '+row.name);return{tracks:original.tracks,duration:original.duration,sourceMorphTracks:original.userData?.sourceMorphTracks};}finally{if(asset)dispose(asset.root);files.release?.(row.file);}};return clip;});
+}
+export function releaseDeferredMotion(controller){const clip=controller?.clip;if(!clip?.userData?.deferred)return;controller.playing=false;controller.mixer.stopAllAction();const bound=controller.boundClips.get(clip);if(bound)controller.mixer.uncacheClip(bound);controller.boundClips.delete(clip);controller.clip=null;controller.action=null;clip.tracks=[];delete clip.userData.sourceMorphTracks;clip.userData.loaded=false;}

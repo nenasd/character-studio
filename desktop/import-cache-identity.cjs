@@ -1,0 +1,29 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const {backendFor} = require('./extractor-backends.cjs');
+
+// Private identity: never publish request credentials or content digests to renderer status.
+async function importCacheIdentity({workspace, request, routed, backend, options, root, operation, settings, selection, object, selectedParts, partSources}) {
+    // Include tool bytes and credential content in the private cache identity, not UI output.
+    const signature = crypto.createHash('sha256').update(JSON.stringify(request));
+    for(const file of ['desktop/import-contract.cjs','desktop/reader-inventory.cjs','desktop/input-reader-plan.cjs','tools/reader-index.mjs'])signature.update(await fs.readFile(path.join(workspace,file)));
+    if(routed){
+      for(const file of ['tools/anime-reader.py','tools/anime-index-enrich.py','tools/anime_hierarchy.py','tools/anime_selected_assets.py','tools/anime_reader_output.py','tools/anime_index_routes.py','tools/anime_route_discovery.py','tools/anime_native_plan.py','tools/unity_native_routes.py','tools/resource_file_manifest.py','tools/unity_cab_plan.py'])signature.update(await fs.readFile(path.join(workspace,file)));
+      for(const batch of routed.readerBatches){const reader=backendFor(options.engine,batch.readerBinding),dir=path.dirname(path.join(workspace,reader.executable));signature.update(await fs.readFile(path.join(workspace,reader.executable)));for(const file of (await fs.readdir(dir)).filter(f=>/\.(dll|json)$/i.test(f)).sort()){signature.update(file);signature.update(await fs.readFile(path.join(dir,file)));}for(const file of reader.dependencyFiles??[])signature.update(await fs.readFile(path.join(workspace,file)));}
+    }
+    else for(const file of backend.dependencyFiles??[])signature.update(await fs.readFile(path.join(workspace,file)));
+    for (const file of ['tools/extract-game.mjs','tools/worker-process.mjs','tools/worker-lifetime.mjs','desktop/worker-output.cjs','tools/source-assembly-contract.mjs','src/core/assembly-assessment.js','tools/copy-unity-output.mjs','tools/backend-contract.mjs','tools/memory-work-queue.mjs','tools/unity-motion-batches.mjs','tools/motion-companions.mjs','tools/native-motion-batches.mjs','tools/stream-character-pack.mjs','tools/native-component-defaults.mjs','tools/native-component-defaults.py', 'tools/key-candidates.mjs', 'tools/prepare-cue-gltf.mjs','tools/unity-opacity.mjs','tools/unity-matcap.mjs','tools/unity-outline.mjs','tools/unity-material-inputs.mjs','tools/unity-shader-inputs.mjs','tools/unity-pass-roles.mjs','src/core/unity-pass-roles.js','tools/unity-materials.mjs','tools/unity-vertex-uv.mjs','tools/unity_shader_snapshot.py','tools/unity_vertex_snapshot.py','tools/enrich-unity-shaders.py','tools/material-textures.mjs','tools/source-material.mjs','tools/material-evaluator.mjs','tools/material-bake.mjs','tools/material-settings.mjs','tools/compiled-material.mjs','tools/compiled-material-ue5.mjs','tools/compiled-material-sm6.mjs','tools/dxil-program.mjs','tools/preshader-tables.mjs','tools/sm6-engine-adapter.mjs','tools/unreal-view-layout.mjs','tools/source-surface.mjs','src/core/source-skin-bindings.js','src/core/source-bind-pose.js','src/core/surface-program.js', 'tools/merge-gltf-parts.mjs','tools/assembly-instances.mjs','tools/secondary-physics-selection.mjs','tools/gltf-skin-usage.mjs', 'desktop/extractor-backends.cjs', 'desktop/hair-audit.cjs','desktop/face-audit.cjs', 'desktop/character-discovery.cjs','desktop/motion-search.cjs','desktop/usmap-classes.cjs', backend.executable]) signature.update(await fs.readFile(path.join(workspace, file)));
+    if(backend.id==='cue4parse')for(const file of ['tools/aion2-body-preview.mjs','tools/aion2-eye-material.mjs','tools/aion2-hair-color.mjs'])signature.update(await fs.readFile(path.join(workspace,file)));
+    if(selection?.composition){const {nativeBinaryCandidates}=await import(require('node:url').pathToFileURL(path.join(workspace,'tools/native-component-defaults.mjs')).href);for(const executable of await nativeBinaryCandidates(root.probe.root)){signature.update(executable);signature.update(await fs.readFile(executable));}}
+    const backendDir = path.dirname(path.join(workspace, backend.executable));
+    for (const file of (await fs.readdir(backendDir)).filter(f => /\.(dll|json)$/i.test(f)).sort()) { signature.update(file); signature.update(await fs.readFile(path.join(backendDir, file))); }
+    for (const file of Object.values(root.credentials)) signature.update(await fs.readFile(file));
+    // Refactored pipeline implementations are dependencies, not just their CLI entry.
+    for(const file of ["tools/import-worker-runtime.mjs","tools/import-pipeline.mjs","tools/import-reader-execution.mjs","tools/import-model-preparation.mjs","tools/import-package.mjs"])signature.update(await fs.readFile(path.join(workspace,file)));
+    const cacheKey = signature.digest('hex');
+    const target = crypto.createHash('sha256').update(JSON.stringify({operation,root:root.probe.root,fingerprint:root.probe.fingerprint,engine:backend.engine,version:settings.version??null,selection:selection?.id??null,composition:selection?.composition??null,object:object?.id??null,parts:selectedParts.map(p=>[p.id,p.attachment]),partSources,animationScope:request.animationScope,partScope:request.partScope??null,faceChoice:request.faceChoice,hairChoice:request.hairChoice,includeCompatibleMotions:request.includeCompatibleMotions,includeHiddenParts:request.includeHiddenParts,includeMotions:request.includeMotions??null,motionSearchMode:request.motionSearchMode??null,motionTransport:request.motionTransport??null,catalogVersion:request.catalogVersion??null})).digest('hex');
+    const cacheFile = path.join(workspace, '.cache/imports', cacheKey + '.json');
+    return {cacheKey, target, cacheFile};
+}
+module.exports = {importCacheIdentity};

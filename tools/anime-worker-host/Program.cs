@@ -1,0 +1,1 @@
+await AnimeWorker.RunAsync(args);

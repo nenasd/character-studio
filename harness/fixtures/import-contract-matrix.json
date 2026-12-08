@@ -1,0 +1,220 @@
+{
+  "schemaVersion": 1,
+  "scope": "Reasoning-derived structural scenario designs; none is a native execution result",
+  "origin": "docs/import-contract-reasoning.md",
+  "cases": [
+    {
+      "id": "owners-are-alternative-recipes",
+      "title": "공유 자산·복수 외형",
+      "controlledChange": "메시 동일, 재질/구성 ID만 다름",
+      "expectedInvariant": "선택한 외형만 조립",
+      "failureMeaning": "소유자 합집합·외형 ID 손실",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/cue-worker/SourceAppearances.cs",
+          "anchor": "var identity="
+        }
+      ]
+    },
+    {
+      "id": "shared-asset-distinct-component-instances",
+      "title": "반복 인스턴스",
+      "controlledChange": "메시 동일, 인스턴스 ID/부모/재질 다름",
+      "expectedInvariant": "둘 다 정확히 배치",
+      "failureMeaning": "자산과 인스턴스 혼동",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/cue-worker/SourceAppearances.cs",
+          "anchor": "public string InstanceId=>Component.GetPathName()"
+        }
+      ],
+      "validationStatus": "partial-synthetic-validation",
+      "validationEvidence": [
+        "tests/assembly-instance-render.test.mjs",
+        "tests/native-component-instances/Program.cs"
+      ],
+      "implementationNote": "Repeated asset geometry, material assignments and motion were tested synthetically; no newly found installed-game repeated-asset configuration was certified."
+    },
+    {
+      "id": "same-instance-discovered-twice",
+      "title": "중복 발견",
+      "controlledChange": "동일 인스턴스를 여러 관계로 발견",
+      "expectedInvariant": "한 번만 출력, 모든 근거 보존",
+      "failureMeaning": "역참조 경로별 중복 조립",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnityRuntimeParts.cs",
+          "anchor": "groups.Distinct()"
+        }
+      ]
+    },
+    {
+      "id": "same-leaf-distinct-renderer-paths",
+      "title": "동일 leaf name",
+      "controlledChange": "경로/ID는 다르고 이름만 같음",
+      "expectedInvariant": "각 인스턴스 구분",
+      "failureMeaning": "이름 기반 연결 모호성",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnityRuntimeParts.cs",
+          "anchor": "GroupBy(r=>r.Owner.m_Name)"
+        }
+      ]
+    },
+    {
+      "id": "intermediate-attachment-parent",
+      "title": "다단 연결",
+      "controlledChange": "중간 부모 추가, 최종 변환은 동등",
+      "expectedInvariant": "같은 정점/부모 추종",
+      "failureMeaning": "평면 부품 목록의 한계",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/cue-worker/SourceAppearances.cs",
+          "anchor": "steps.Insert(0,new(cursor.GetPathName()"
+        }
+      ],
+      "validationStatus": "partial-synthetic-validation",
+      "validationEvidence": [
+        "tests/assembly-instance-render.test.mjs",
+        "tests/native-component-instances/Program.cs"
+      ],
+      "implementationNote": "Native component/PPtr and loader tests verify supported chains; arbitrary construction-script and absolute transform semantics remain unsupported."
+    },
+    {
+      "id": "configuration-on-child-object",
+      "title": "구성 컴포넌트 이동",
+      "controlledChange": "root→자식, 의미는 동일",
+      "expectedInvariant": "탐색되거나 범위 미지원 명시",
+      "failureMeaning": "root-only 침묵 누락",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnityRuntimeParts.cs",
+          "anchor": "foreach(var componentOwner in Nodes(root))"
+        }
+      ],
+      "implementationNote": "v0.1.44 traverses descendant components; this matrix row still awaits a dedicated native child-controller scenario, not certified by an anchor."
+    },
+    {
+      "id": "opaque-component-is-not-absent",
+      "title": "메타데이터 제거",
+      "controlledChange": "TypeTree 제거, opaque 컴포넌트 유지",
+      "expectedInvariant": "불명 경계 기록",
+      "failureMeaning": "읽지 못함을 부재로 오인",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnityRuntimeParts.cs",
+          "anchor": "mb.serializedType?.m_Type?.m_Nodes.Count>0"
+        }
+      ]
+    },
+    {
+      "id": "explicit-selection-not-default",
+      "title": "명시 선택값",
+      "controlledChange": "기본값과 다른 원본 선택 추가",
+      "expectedInvariant": "원본 선택 유지/지원 한계 보고",
+      "failureMeaning": "기본값으로 상태 덮어쓰기",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnityRuntimeParts.cs",
+          "anchor": "if(selected.Count>0)"
+        }
+      ]
+    },
+    {
+      "id": "cross-slot-exclusion-is-not-independent-default",
+      "title": "배타적 부품",
+      "controlledChange": "개별 슬롯은 유효, 조합은 금지",
+      "expectedInvariant": "원본 제약을 대조",
+      "failureMeaning": "독립 슬롯 기본값의 잘못된 조합",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/unity-worker/SourceResourceTables.cs",
+          "anchor": "foreach(var slot in Unique"
+        }
+      ]
+    },
+    {
+      "id": "identical-cab-copies",
+      "title": "동일 CAB 사본",
+      "controlledChange": "같은 이름+같은 바이트",
+      "expectedInvariant": "검증된 동일성으로 중복 처리",
+      "failureMeaning": "불필요한 모호성 실패",
+      "reviewKind": "restriction",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnitySourceInventory.cs",
+          "anchor": "AMBIGUOUS_SOURCE_CAB"
+        }
+      ]
+    },
+    {
+      "id": "conflicting-cab-copies",
+      "title": "충돌 CAB 사본",
+      "controlledChange": "같은 이름+다른 바이트",
+      "expectedInvariant": "원본 문맥 없으면 거부",
+      "failureMeaning": "임의 사본 선택",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/unity-worker/UnitySourceInventory.cs",
+          "anchor": "AMBIGUOUS_SOURCE_CAB"
+        }
+      ]
+    },
+    {
+      "id": "required-source-edge-obscured",
+      "title": "누락 원본 관계",
+      "controlledChange": "정답 구성에서 부품 하나의 참조만 제거/불투명화",
+      "expectedInvariant": "완성 성공으로 판정하지 않음",
+      "failureMeaning": "자기 생성 기대 집합의 순환 검증",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "harness/lib/assembly-assessment.mjs",
+          "anchor": "if(v.sourceRenderersMatch"
+        }
+      ]
+    },
+    {
+      "id": "unrelated-owner-does-not-change-selected-recipe",
+      "title": "무관한 소유자",
+      "controlledChange": "같은 메시의 상점/전투 소유자 추가",
+      "expectedInvariant": "현재 구성 결과 불변",
+      "failureMeaning": "역참조 증가에 따른 오조립",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/cue-worker/SourceAppearances.cs",
+          "anchor": "var identity="
+        }
+      ]
+    },
+    {
+      "id": "different-state-kinds-not-one-active-flag",
+      "title": "다중 상태 원본",
+      "controlledChange": "LOD·기본 의상·효과 상태를 함께 둠",
+      "expectedInvariant": "관계 종류별 선택, 원본 TRS 유지",
+      "failureMeaning": "하나의 active bool에 상태 압축",
+      "reviewKind": "design",
+      "sources": [
+        {
+          "file": "tools/unity-worker/Program.cs",
+          "anchor": "bool SourceIncluded(Renderer r)"
+        },
+        {
+          "file": "tools/unity-worker/UnityPathBindings.cs",
+          "anchor": "row.Contains(\"Level\")"
+        }
+      ]
+    }
+  ]
+}

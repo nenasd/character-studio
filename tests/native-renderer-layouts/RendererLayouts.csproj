@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup>
+  <Reference Include="AssetStudioUtility"><HintPath>../../.cache/upstream/AssetStudioMod-v0.19.0/AssetStudioModCLI_net9_win64/AssetStudioUtility.dll</HintPath></Reference>
+  <Compile Include="../../tools/unity-worker/UnityConvertedSelection.cs" Link="UnityConvertedSelection.cs" />
+  <Compile Include="../../tools/unity-worker/UnityFrameIdentity.cs" Link="UnityFrameIdentity.cs" />
+  <Compile Include="../../tools/unity-worker/UnityRendererContracts.cs" Link="UnityRendererContracts.cs" />
+  <Reference Include="AssetStudio"><HintPath>../../.cache/upstream/AssetStudioMod-v0.19.0/AssetStudioModCLI_net9_win64/AssetStudio.dll</HintPath></Reference>
+  <Compile Include="../../tools/unity-worker/UnityQualitySelection.cs" Link="UnityQualitySelection.cs" />
+  <Compile Include="../../tools/unity-worker/UnityAssemblyScope.cs" Link="UnityAssemblyScope.cs" />
+  <Compile Include="../../tools/unity-worker/UnityRendererLayout.cs" Link="UnityRendererLayout.cs" />
+  <EmbeddedResource Include="../../tools/unity-worker/Data/renderer-layouts.json" LogicalName="CharacterStudio.Unity.Data.renderer-layouts.json" />
+ </ItemGroup>
+</Project>

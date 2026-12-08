@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "requirements": [
+    { "id": "R1", "name": "HIT2 캐릭터 모델·뼈대 로딩", "evidence": "실제 HIT2 추출 charpack", "game": "HIT2" },
+    { "id": "R2", "name": "HIT2 걷기·평타·이모트 재생", "evidence": "각 카테고리의 실제 원본 모션과 변하는 뼈대", "game": "HIT2" },
+    { "id": "R3", "name": "배속·관절 조작·보조 흔들림", "evidence": "시간 비율·포즈 변화·스프링 응답·포즈 복원" },
+    { "id": "R4", "name": "ZZZ에서도 동일한 로딩·재생·조작", "evidence": "실제 ZZZ 추출 charpack", "game": "ZZZ" },
+    { "id": "R5", "name": "캐릭터·직업·코스튬·스킨 목록 선택과 요청 시 추출", "evidence": "library*.json; 실제 HIT2 Maid_A 및 ZZZ Ellen/OnCampus 추출·열기·캐시" },
+    { "id": "R6", "name": "개별 무기·장비 슬롯 및 게임 내 아이템 이름 연결", "evidence": "원본 장착 소켓·직업 호환표·아이템 ID 매핑 필요" }
+  ],
+  "policies": {
+    "syntheticFixturesAreNotGameEvidence": true,
+    "missingGameAssets": "blocked",
+    "gameScanner": "existing HIT2/ZZZ indexed catalogs and selective extraction implemented; arbitrary installation/version discovery not implemented",
+    "originalGamePhysics": "not-implemented; app secondary springs only",
+    "crossGameScenes": "out-of-scope"
+  }
+}

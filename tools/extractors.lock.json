@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "cue4parse": {
+    "repository": "https://github.com/FabianFG/CUE4Parse.git",
+    "tag": "1.2.2.202610",
+    "commit": "1e3293d4b3ecaf6ef3d73641b9ffe47fa4cf1562",
+    "license": "Apache-2.0"
+  },
+  "assetstudiomod": {
+    "repository": "https://github.com/aelurum/AssetStudioMod",
+    "tag": "v0.19.0",
+    "sourceCommit": "6de33d04379828abfcd35e0965b23d03b88f4751",
+    "url": "https://github.com/aelurum/AssetStudioMod/releases/download/v0.19.0/AssetStudioModCLI_net9_win64.zip",
+    "sha256": "c19adf04b2dedfdabd361ff0b6a8bb9d0e0704c07ac21caffabc064362640b28",
+    "license": "MIT; native dependencies have separate terms"
+  },
+  "sdk": {
+    "version": "10.0.403",
+    "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-x64.zip",
+    "sha512": "7a114c318fa7f1d9822991b534b2814d0e78386ceda816b371f5141acefe741d87ccb606ede06cadac8f9ac5070e32b708a67bbd1619ff5e5a7858a27874ef48"
+  }
+}

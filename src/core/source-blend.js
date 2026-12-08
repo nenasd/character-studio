@@ -1,0 +1,7 @@
+import {CustomBlending,ZeroFactor,OneFactor,SrcColorFactor,OneMinusSrcColorFactor,DstColorFactor,OneMinusDstColorFactor,SrcAlphaFactor,OneMinusSrcAlphaFactor,DstAlphaFactor,OneMinusDstAlphaFactor,SrcAlphaSaturateFactor,AddEquation,SubtractEquation,ReverseSubtractEquation,MinEquation,MaxEquation} from 'three';
+import {validateBlendState,blendNeedsDestination} from './blend-state.js';
+const factors={zero:ZeroFactor,one:OneFactor,'source-color':SrcColorFactor,'one-minus-source-color':OneMinusSrcColorFactor,'destination-color':DstColorFactor,'one-minus-destination-color':OneMinusDstColorFactor,'source-alpha':SrcAlphaFactor,'one-minus-source-alpha':OneMinusSrcAlphaFactor,'destination-alpha':DstAlphaFactor,'one-minus-destination-alpha':OneMinusDstAlphaFactor,'source-alpha-saturate':SrcAlphaSaturateFactor};
+const operations={add:AddEquation,subtract:SubtractEquation,'reverse-subtract':ReverseSubtractEquation,min:MinEquation,max:MaxEquation};
+export function applySourceBlend(material,state){
+ validateBlendState(state);material.blending=CustomBlending;material.blendEquation=operations[state.color.operation];material.blendSrc=factors[state.color.source];material.blendDst=factors[state.color.destination];material.blendEquationAlpha=operations[state.alpha.operation];material.blendSrcAlpha=factors[state.alpha.source];material.blendDstAlpha=factors[state.alpha.destination];material.depthWrite=state.depthWrite;material.transparent=blendNeedsDestination(state);material.premultipliedAlpha=false;material.needsUpdate=true;
+}

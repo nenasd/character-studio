@@ -1,0 +1,209 @@
+{
+  "provider": "aion2",
+  "description": "AION2 KR (launcher index 128). Declarative table mapping for the wardrobe slot catalog (docs/wardrobe-design.md). Evidence: reports/unified-import/aion2-body/remaining-paths-20261110.md (table links), README 2026-11-10 (costume parts per MeshType).",
+  "genders": {
+    "EGender::Male": "male",
+    "EGender::Female": "female",
+    "EGender::None": "any",
+    "Male": "male",
+    "Female": "female"
+  },
+  "anyGender": "any",
+  "rigFamilies": {
+    "base": "player",
+    "restrictedParts": [
+      { "prefix": "/Game/Character/NPC/Humanform/Child/", "slots": ["face", "hair"], "family": "npc-child" }
+    ]
+  },
+  "bodyPresets": {
+    "table": "PcCustomizeFeatureTable_PresetBody",
+    "key": "CustomizeDataKey",
+    "values": "BodyCustomizeData",
+    "profiles": { "Female": "aion2-kr-female" }
+  },
+  "thumbnails": {
+    "table": "PcCustomizeFeatureTable_Material",
+    "profiles": ["Female", "Male"],
+    "features": [
+      { "field": "CustomizeFeatureDataSet.HeadType", "itemTable": "HeadResourceTable" },
+      { "field": "CustomizeFeatureDataSet.HairType", "itemTable": "HairResourceTable" }
+    ]
+  },
+  "rowGroups": [
+    {
+      "pattern": "^NPC_",
+      "group": "npc"
+    },
+    {
+      "pattern": "_RVR_",
+      "group": "rvr"
+    },
+    {
+      "pattern": "Mannequin",
+      "group": "mannequin"
+    }
+  ],
+  "defaultGroup": "player",
+  "slots": [
+    {
+      "id": "face",
+      "label": "얼굴"
+    },
+    {
+      "id": "hair",
+      "label": "헤어"
+    },
+    {
+      "id": "helmet",
+      "label": "투구"
+    },
+    {
+      "id": "torso",
+      "label": "상의"
+    },
+    {
+      "id": "pants",
+      "label": "하의"
+    },
+    {
+      "id": "gloves",
+      "label": "장갑"
+    },
+    {
+      "id": "boots",
+      "label": "신발"
+    },
+    {
+      "id": "shoulder",
+      "label": "어깨"
+    },
+    {
+      "id": "cape",
+      "label": "망토"
+    }
+  ],
+  "itemTables": [
+    {
+      "table": "HeadResourceTable",
+      "kind": "single",
+      "slot": "face",
+      "mesh": "SkeletalMesh",
+      "gender": "TargetGender",
+      "extras": {
+        "animClass": "AnimClass"
+      }
+    },
+    {
+      "table": "HairResourceTable",
+      "kind": "single",
+      "slot": "hair",
+      "mesh": [
+        "SkeletalMesh",
+        "HairResources.0.SkeletalMesh"
+      ],
+      "gender": "TargetGender",
+      "extras": {
+        "animClass": "AnimClass"
+      },
+      "variants": {
+        "array": "HairResources",
+        "mesh": "SkeletalMesh"
+      }
+    },
+    {
+      "table": "ArmorCostumeResourceTable",
+      "kind": "set",
+      "gender": "TargetGender",
+      "parts": {
+        "array": "ResourceDatas",
+        "slot": "MeshType",
+        "mesh": "MeshData.SkeletalMesh",
+        "slots": {
+          "ECostumeMainMeshType::Torso": "torso",
+          "ECostumeMainMeshType::Pants": "pants",
+          "ECostumeMainMeshType::Boots": "boots",
+          "ECostumeMainMeshType::Helmet": "helmet",
+          "ECostumeMainMeshType::Shoulder": "shoulder",
+          "ECostumeMainMeshType::Cape": "cape",
+          "ECostumeMainMeshType::Gloves": "gloves"
+        },
+        "extras": {
+          "equipPartsSettings": "MeshData.EquipPartsSettingData",
+          "animClass": "MeshData.AnimClass",
+          "hairReplace": "MeshData.HairReplaceResName",
+          "slotOverrideMask": "MeshData.EquipSlotOverrideMask",
+          "secondaryMesh": "Secondary_MeshData.SkeletalMesh",
+          "helmetType": "HelmetType",
+          "torsoType": "TorsoType",
+          "lightMaterials": "MeshData.MaterialInstance_Light.MaterialInstance_Override",
+          "darkMaterials": "MeshData.MaterialInstance_Dark.MaterialInstance_Override",
+          "useHairReplace": "MeshData.UseHairReplace"
+        }
+      }
+    }
+  ],
+  "presets": {
+    "table": "PcResourceTable",
+    "baseMesh": "SkeletalMesh",
+    "gender": "CustomizeDataKey",
+    "baseExtras": {
+      "customizeAnimClass": "CustomizeAnimClass"
+    },
+    "links": [
+      {
+        "field": "HeadResourceName",
+        "table": "HeadResourceTable"
+      },
+      {
+        "field": "HairResourceName",
+        "table": "HairResourceTable"
+      },
+      {
+        "field": "DefaultCostumeName",
+        "table": "ArmorCostumeResourceTable"
+      }
+    ],
+    "groups": [
+      "player"
+    ]
+  },
+  "packageRoots": {
+    "/Game/": "AION2/Content/"
+  },
+  "importOptions": {
+    "engine": "unreal",
+    "engineMode": "auto",
+    "version": "GAME_Aion2"
+  },
+  "exportOptions": {
+    "motionMode": "preview",
+    "faceChoice": "unknown",
+    "hairChoice": "unknown"
+  },
+  "rules": "aion2-rules.mjs",
+  "label": "AION2",
+  "detect": {
+    "anyFile": [
+      "Aion2/Binaries/Win64/AION2.exe",
+      "Binaries/Win64/AION2.exe"
+    ]
+  },
+  "tablePackages": {
+    "PcResourceTable": "Aion2/Content/UnrealData/PcResourceTable.uasset",
+    "PcCustomizeFeatureTable_PresetBody": "Aion2/Content/UnrealData/PcCustomizeFeatureTable_PresetBody.uasset",
+    "PcCustomizeFeatureTable_Material": "Aion2/Content/UnrealData/PcCustomizeFeatureTable_Material.uasset",
+    "HeadResourceTable": "Aion2/Content/UnrealData/HeadResourceTable.uasset",
+    "HairResourceTable": "Aion2/Content/UnrealData/HairResourceTable.uasset",
+    "ArmorCostumeResourceTable": "Aion2/Content/UnrealData/ArmorCostumeResourceTable.uasset"
+  },
+  "backend": "cue4parse",
+  "replacements": [
+    {
+      "description": "A part whose costume row sets UseHairReplace replaces the hair slot with the hair row HairReplaceResName (EPSHelmet holds the same pair).",
+      "whenExtra": "useHairReplace",
+      "slot": "hair",
+      "table": "HairResourceTable",
+      "itemFromExtra": "hairReplace"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "character": { "id": "replace-with-source-character-id", "name": "캐릭터 이름" },
+  "source": {
+    "game": "HIT2",
+    "engine": "unreal",
+    "synthetic": false,
+    "provenance": "추출 도구 버전, 원본 패키지/에셋 경로, 변환 절차를 기입"
+  },
+  "model": "character.glb",
+  "animations": [
+    { "id": "walk", "category": "walk", "file": "character.glb", "clip": "actual-walk-clip-name", "name": "걷기" },
+    { "id": "attack", "category": "attack", "file": "attack.fbx", "clip": 0, "name": "평타" },
+    { "id": "emote", "category": "emote", "file": "emote.fbx", "clip": 0, "name": "이모트" }
+  ],
+  "rig": { "secondaryBones": [] }
+}

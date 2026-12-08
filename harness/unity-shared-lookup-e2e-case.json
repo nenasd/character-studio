@@ -1,0 +1,15 @@
+{
+  "reportGroup": "unity-shared-lookup-e2e",
+  "backend": "assetstudiomod",
+  "engineLabel": "Unity",
+  "motionMatch": "^Lobby_ColphneSR0101_Angry_0_Loop$",
+  "target": {
+    "gameRoot": "F:\\GF2Exilium\\GF2 Game\\GF2_Exilium_Data",
+    "characterId": "0d38512e473b128b7db03f36",
+    "character": "Colphne",
+    "code": "SR0101",
+    "entryId": "05eb2088223e7a68e65807dca98d6edf1e8d604ca37639d7bfeff8095b001411",
+    "name": "c_ColphneSR0101_slg_skin_model",
+    "cab": "CAB-fd3a60df5443913108b21736a75ec1c3"
+  }
+}

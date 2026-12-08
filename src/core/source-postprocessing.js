@@ -1,0 +1,7 @@
+export function sourcePostSummary(document){
+ if(document==null)return {state:'unavailable',message:'연결된 원본 후처리 자료가 없습니다.',applied:false,effects:[]};
+ if(document.schemaVersion!==1||document.engine!=='unity'||!Array.isArray(document.volumes)||!Array.isArray(document.profiles)||document.volumes.length>10000||document.profiles.length>256)throw Error('Unsupported source post-processing evidence');
+ const effects=document.profiles.filter(p=>p.script&&!/\.(VolumeProfile|PostProcessProfile)$/.test(p.script)).map(p=>({id:p.id,script:p.script,active:p.tree?.active===true||p.tree?.active===1,parameters:Object.fromEntries(Object.entries(p.tree??{}).filter(([,v])=>v&&typeof v==='object'&&'m_OverrideState'in v&&'m_Value'in v).slice(0,128).map(([k,v])=>[k,{overridden:v.m_OverrideState===true||v.m_OverrideState===1,value:v.m_Value}]))}));
+ const complete=document.complete===true,volumes=document.volumes.length,cameras=document.cameras?.length??0,profiles=document.profiles.filter(p=>/\.(VolumeProfile|PostProcessProfile)$/.test(p.script??'')).length;
+ return {state:volumes?'source-context-unresolved':complete?'none-in-selected-hierarchy':'source-evidence-incomplete',message:volumes?`원본 프로필 ${profiles}개 · 효과 ${effects.length}개. 활성 장면·실행 상태가 확정되지 않아 뷰어 설정을 사용합니다.`:complete?'선택한 모델 계층에 후처리 프로필이 없습니다. 뷰어 설정을 사용합니다.':'원본 후처리 자료가 불완전합니다. 뷰어 설정을 사용합니다.',complete,volumes,profiles,cameras,effects,scope:document.scope,applied:false,runtimeStateRecovered:document.runtimeStateRecovered===true,wholeSceneVolumesKnown:document.wholeSceneVolumesKnown===true};
+}

@@ -1,0 +1,13 @@
+{
+  "reportGroup": "hit2-e2e",
+  "backend": "cue4parse",
+  "engineLabel": "Unreal",
+  "characterLabel": "^KK[ 쨌]",
+  "variantMatch": "KIKI_DSWORD_GRADE5_Rine · KK_DSword_Grade5_Rine [GameData/TemplateGameData]",
+  "motionMatch": "^DSword_Skill3$",
+  "target": {
+    "gameRoot": "F:\\HIT2\\X\\Content\\Paks",
+    "character": "KK",
+    "code": "Dsword/Grade5/Rine"
+  }
+}

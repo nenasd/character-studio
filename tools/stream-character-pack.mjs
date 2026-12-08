@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';import {createReadStream} from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {createDeflateRaw} from 'node:zlib';import {once} from 'node:events';import {Zip,ZipPassThrough} from 'fflate';
+class NodeZipDeflate extends ZipPassThrough {
+ constructor(name){super(name);this.compression=8;this.deflater=createDeflateRaw({level:4});this.failure=null;this.done=new Promise((resolve,reject)=>{this.deflater.on('data',data=>this.ondata(null,data,false));this.deflater.once('end',()=>{this.ondata(null,new Uint8Array(),true);resolve();});this.deflater.once('error',error=>{this.failure=error;reject(error);});});this.done.catch(()=>{});}
+ process(chunk,final){this.writable=this.deflater.write(chunk);if(final)this.deflater.end();}
+ async drain(){if(this.failure)throw this.failure;if(!this.writable)await once(this.deflater,'drain');if(this.failure)throw this.failure;}
+}
+export async function streamCharacterPack(root,output){
+ const handle=await fs.open(output,'wx'),hash=crypto.createHash('sha256');let writes=Promise.resolve(),failure=null,bytes=0,count=0,active;
+ const zip=new Zip((error,data)=>{if(error){failure=error;return;}bytes+=data.length;if(bytes>0xffffffff){failure=Error('ZIP32 주소 범위를 초과했습니다.');return;}hash.update(data);writes=writes.then(async()=>{let offset=0;while(offset<data.length){const result=await handle.write(data,offset,data.length-offset);offset+=result.bytesWritten;}});writes.catch(error=>{failure=error;});});
+ async function walk(dir){for await(const entry of await fs.opendir(dir)){const file=path.join(dir,entry.name);if(entry.isSymbolicLink())throw Error('Package source cannot contain links');if(entry.isDirectory())await walk(file);else if(entry.isFile()){if(++count>65535)throw Error('ZIP32 파일 수 범위를 초과했습니다.');const stat=await fs.stat(file);if(stat.size>0xffffffff)throw Error('ZIP32 파일 크기 범위를 초과했습니다.');const name=path.relative(root,file).split(path.sep).join('/'),deflate=active=new NodeZipDeflate(name);zip.add(deflate);for await(const chunk of createReadStream(file,{highWaterMark:256*1024})){deflate.push(chunk,false);await deflate.drain();await writes;if(failure)throw failure;}deflate.push(new Uint8Array(),true);await deflate.done;await writes;active=null;if(failure)throw failure;}}}
+ try{await walk(root);zip.end();await writes;if(failure)throw failure;return{bytes,sha256:hash.digest('hex')};}finally{active?.deflater.destroy();await writes.catch(()=>{});await handle.close();}
+}

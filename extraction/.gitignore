@@ -1,0 +1,5 @@
+local/
+tools/
+exports/
+UmodelSaved/
+*.html
