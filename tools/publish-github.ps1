@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$Publish,
+    [switch]$ResumeRelease,
     [string]$Source = '',
     [string]$PortableZip = 'F:\HIT2\Character-Studio-0.1.83-Windows-x64-portable.zip'
 )
@@ -20,43 +21,47 @@ if ($actualHash -ne $expectedHash) { throw 'The portable ZIP changed. Review it 
 $manifest = Get-Content -LiteralPath (Join-Path $Source 'package.json') -Raw | ConvertFrom-Json
 if ($manifest.version -ne '0.1.83') { throw 'This publisher is for version 0.1.83 only.' }
 
-$stage = Join-Path $Source ('.cache/github-publish/source-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $stage -Force | Out-Null
-$allowedExtensions = @('.mjs','.cjs','.js','.py','.ps1','.cs','.csproj','.props','.targets','.json','.md','.html','.css','.txt','.charpack','.glb','.gltf')
-$sourceFiles = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
-foreach ($folder in @('src','desktop','tools','tests','harness','fixtures','docs','catalog')) {
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Source $folder) -Recurse -File) {
-        $relative = $file.FullName.Substring($Source.Length + 1).Replace('\','/')
-        if ($relative -match '(^|/)(bin|obj|__pycache__|node_modules|\.git)/') { continue }
-        if ($relative -match '(?i)(^|/)(CNKeys\.json|\.env(?:\..*)?|.*\.pem|.*\.pfx|.*\.key)$') { continue }
-        if ($relative -match '^catalog/.*-(discovery|evidence)\.json$') { continue }
-        if ($file.Extension -in $allowedExtensions) { $sourceFiles.Add($file) }
+$stateDirectory = Join-Path $Source '.cache/github-publish'
+New-Item -ItemType Directory -Path $stateDirectory -Force | Out-Null
+if (!$ResumeRelease) {
+    $stage = Join-Path $Source ('.cache/github-publish/source-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    $allowedExtensions = @('.mjs','.cjs','.js','.py','.ps1','.cs','.csproj','.props','.targets','.json','.md','.html','.css','.txt','.charpack','.glb','.gltf')
+    $sourceFiles = New-Object 'System.Collections.Generic.List[System.IO.FileInfo]'
+    foreach ($folder in @('src','desktop','tools','tests','harness','fixtures','docs','catalog')) {
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Source $folder) -Recurse -File) {
+            $relative = $file.FullName.Substring($Source.Length + 1).Replace('\','/')
+            if ($relative -match '(^|/)(bin|obj|__pycache__|node_modules|\.git)/') { continue }
+            if ($relative -match '(?i)(^|/)(CNKeys\.json|\.env(?:\..*)?|.*\.pem|.*\.pfx|.*\.key)$') { continue }
+            if ($relative -match '^catalog/.*-(discovery|evidence)\.json$') { continue }
+            if ($file.Extension -in $allowedExtensions) { $sourceFiles.Add($file) }
+        }
     }
-}
-foreach ($file in Get-ChildItem -LiteralPath $Source -File) {
-    if ($file.Name -in @('.gitignore','package.json','package-lock.json','index.html','Start Character Studio.cmd') -or $file.Extension -eq '.md' -or $file.Name -eq 'THIRD_PARTY_NOTICES.txt') {
-        $sourceFiles.Add($file)
+    foreach ($file in Get-ChildItem -LiteralPath $Source -File) {
+        if ($file.Name -in @('.gitignore','package.json','package-lock.json','index.html','Start Character Studio.cmd') -or $file.Extension -eq '.md' -or $file.Name -eq 'THIRD_PARTY_NOTICES.txt') {
+            $sourceFiles.Add($file)
+        }
     }
-}
-foreach ($folder in @('extraction','extraction/zzz')) {
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Source $folder) -File) {
-        if ($file.Extension -in @('.py','.cjs','.cpp','.md') -or $file.Name -eq '.gitignore') { $sourceFiles.Add($file) }
+    foreach ($folder in @('extraction','extraction/zzz')) {
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Source $folder) -File) {
+            if ($file.Extension -in @('.py','.cjs','.cpp','.md') -or $file.Name -eq '.gitignore') { $sourceFiles.Add($file) }
+        }
     }
-}
-$secretPattern = '(?<![A-Za-z0-9_-])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,})|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'
-foreach ($file in $sourceFiles) {
-    if ($file.Length -ge 50MB) { throw "Source file is unexpectedly large: $($file.Name)" }
-    if ($file.Extension -notin @('.charpack','.glb') -and [IO.File]::ReadAllText($file.FullName) -match $secretPattern) {
-        throw "Possible credential in source: $($file.FullName). Review it locally."
+    $secretPattern = '(?<![A-Za-z0-9_-])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,})|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'
+    foreach ($file in $sourceFiles) {
+        if ($file.Length -ge 50MB) { throw "Source file is unexpectedly large: $($file.Name)" }
+        if ($file.Extension -notin @('.charpack','.glb') -and [IO.File]::ReadAllText($file.FullName) -match $secretPattern) {
+            throw "Possible credential in source: $($file.FullName). Review it locally."
+        }
+        $relative = $file.FullName.Substring($Source.Length + 1)
+        $destination = Join-Path $stage $relative
+        New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $destination
     }
-    $relative = $file.FullName.Substring($Source.Length + 1)
-    $destination = Join-Path $stage $relative
-    New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
-    Copy-Item -LiteralPath $file.FullName -Destination $destination
+    Write-Host "Prepared $($sourceFiles.Count) source files: $stage"
 }
-$checksum = Join-Path (Split-Path $stage -Parent) 'Character-Studio-0.1.83-Windows-x64-portable.zip.sha256'
+$checksum = Join-Path $stateDirectory 'Character-Studio-0.1.83-Windows-x64-portable.zip.sha256'
 [IO.File]::WriteAllText($checksum, "$actualHash  $([IO.Path]::GetFileName($PortableZip))`n", (New-Object Text.UTF8Encoding($false)))
-Write-Host "Prepared $($sourceFiles.Count) source files: $stage"
 Write-Host "ZIP SHA256: $actualHash"
 if (!$Publish) { Write-Host 'Offline preparation only. Run with -Publish to upload.'; return }
 
@@ -87,48 +92,70 @@ function Invoke-GitHub([string]$Method, [string]$Endpoint, $Body = $null) {
         $request.ContentType = 'application/json; charset=utf-8'
         $request.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 20))
     }
-    Invoke-RestMethod @request
+    # Invoke-RestMethod can emit an array as ONE pipeline object, including [].
+    # Enumerate explicitly so callers see zero, one, or many response items.
+    $response = Invoke-RestMethod @request
+    foreach ($item in $response) { if ($null -ne $item) { Write-Output $item } }
 }
 function Get-OptionalGitHub([string]$Endpoint) {
     try { Invoke-GitHub 'GET' $Endpoint }
     catch {
-        if ($null -ne $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return $null }
+        $responseProperty = $_.Exception.PSObject.Properties['Response']
+        if ($null -ne $responseProperty -and $null -ne $responseProperty.Value -and [int]$responseProperty.Value.StatusCode -eq 404) { return $null }
         throw
+    }
+}
+function Get-ReleaseByTag([string]$Tag) {
+    $release = Get-OptionalGitHub "/repos/nenasd/character-studio/releases/tags/$Tag"
+    if ($null -ne $release) { return $release }
+    # A draft may not resolve through the tag endpoint until it is published.
+    for ($page = 1; ; $page++) {
+        $releases = @(Invoke-GitHub 'GET' "/repos/nenasd/character-studio/releases?per_page=100&page=$page")
+        $matches = @($releases | Where-Object { $_.tag_name -eq $Tag })
+        if ($matches.Count -gt 1) { throw "Multiple releases found for $Tag; review them before uploading." }
+        if ($matches.Count -eq 1) { return $matches[0] }
+        if ($releases.Count -lt 100) { return $null }
     }
 }
 try {
     $account = Invoke-GitHub 'GET' '/user'
     if ($account.login -ne 'nenasd') { throw 'The authenticated GitHub account must be nenasd.' }
 
-    Invoke-GitChecked -GitArguments @('init','-b','main')
-    Invoke-GitChecked -GitArguments @('config','core.autocrlf','false')
-    Invoke-GitChecked -GitArguments @('config','user.name','nenasd')
-    Invoke-GitChecked -GitArguments @('config','user.email','204185075+nenasd@users.noreply.github.com')
-    Invoke-GitChecked -GitArguments @('add','--all')
-    Invoke-GitChecked -GitArguments @('commit','-m','Publish Character Studio source snapshot for 0.1.83')
-
-    $repo = Get-OptionalGitHub '/repos/nenasd/character-studio'
-    if ($null -eq $repo) {
-        $repo = Invoke-GitHub 'POST' '/user/repos' @{
-            name = 'character-studio'; private = $false; auto_init = $false
-            description = 'Local Windows character pose and animation studio'
+    if (!$ResumeRelease) {
+        Invoke-GitChecked -GitArguments @('init','-b','main')
+        Invoke-GitChecked -GitArguments @('config','core.autocrlf','false')
+        Invoke-GitChecked -GitArguments @('config','user.name','nenasd')
+        Invoke-GitChecked -GitArguments @('config','user.email','204185075+nenasd@users.noreply.github.com')
+        Invoke-GitChecked -GitArguments @('add','--all')
+        Invoke-GitChecked -GitArguments @('commit','-m','Publish Character Studio source snapshot for 0.1.83')
+    
+        $repo = Get-OptionalGitHub '/repos/nenasd/character-studio'
+        if ($null -eq $repo) {
+            $repo = Invoke-GitHub 'POST' '/user/repos' @{
+                name = 'character-studio'; private = $false; auto_init = $false
+                description = 'Local Windows character pose and animation studio'
+            }
         }
-    }
-    if ($repo.private -or $repo.owner.login -ne 'nenasd') { throw 'The destination is not the expected public repository; stopped without changing its visibility.' }
-    Invoke-GitChecked -GitArguments @('remote','add','origin','https://github.com/nenasd/character-studio.git')
-    $branch = Get-OptionalGitHub '/repos/nenasd/character-studio/branches/main'
-    if ($null -eq $branch) {
-        Invoke-GitChecked -GitArguments @('push','-u','origin','main')
+        if ($repo.private -or $repo.owner.login -ne 'nenasd') { throw 'The destination is not the expected public repository; stopped without changing its visibility.' }
+        Invoke-GitChecked -GitArguments @('remote','add','origin','https://github.com/nenasd/character-studio.git')
+        $branch = Get-OptionalGitHub '/repos/nenasd/character-studio/branches/main'
+        if ($null -eq $branch) {
+            Invoke-GitChecked -GitArguments @('push','-u','origin','main')
+        } else {
+            # Resume an interrupted upload only if the public source tree is identical.
+            Invoke-GitChecked -GitArguments @('fetch','origin','main')
+            $localTree = & git -C $stage rev-parse 'HEAD^{tree}'
+            if ($LASTEXITCODE -ne 0) { throw 'Could not read local tree.' }
+            $remoteTree = & git -C $stage rev-parse 'FETCH_HEAD^{tree}'
+            if ($LASTEXITCODE -ne 0 -or $localTree -ne $remoteTree) { throw 'Remote main already contains different source. Review it before publishing; no files were overwritten.' }
+        }
     } else {
-        # Resume an interrupted upload only if the public source tree is identical.
-        Invoke-GitChecked -GitArguments @('fetch','origin','main')
-        $localTree = & git -C $stage rev-parse 'HEAD^{tree}'
-        if ($LASTEXITCODE -ne 0) { throw 'Could not read local tree.' }
-        $remoteTree = & git -C $stage rev-parse 'FETCH_HEAD^{tree}'
-        if ($LASTEXITCODE -ne 0 -or $localTree -ne $remoteTree) { throw 'Remote main already contains different source. Review it before publishing; no files were overwritten.' }
+        $repo = Invoke-GitHub 'GET' '/repos/nenasd/character-studio'
+        if ($repo.private -or $repo.owner.login -ne 'nenasd') { throw 'The destination is not the expected public repository.' }
+        Write-Host 'Resuming release upload using existing remote main; source is not pushed again.'
     }
     $head = Invoke-GitHub 'GET' '/repos/nenasd/character-studio/branches/main'
-    $release = Get-OptionalGitHub '/repos/nenasd/character-studio/releases/tags/v0.1.83'
+    $release = Get-ReleaseByTag 'v0.1.83'
     if ($null -eq $release) {
         $releaseBody = @'
 Windows x64 portable build supplied by the project owner. Extract the entire ZIP into a writable folder, then run Character Studio.exe.
@@ -147,7 +174,7 @@ Source provenance: this tag records the current project source. The supplied pre
     foreach ($uploadPath in @($PortableZip,$checksum)) {
         $fileInfo = Get-Item -LiteralPath $uploadPath
         $assets = @(Invoke-GitHub 'GET' "/repos/nenasd/character-studio/releases/$($release.id)/assets?per_page=100")
-        $existing = @($assets | Where-Object name -eq $fileInfo.Name)
+        $existing = @($assets | Where-Object { $_.name -eq $fileInfo.Name })
         $fileHash = (Get-FileHash -LiteralPath $uploadPath -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($existing.Count -gt 0) {
             if ($existing.Count -ne 1 -or $existing[0].size -ne $fileInfo.Length -or $existing[0].digest -ne "sha256:$fileHash") {
